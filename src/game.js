@@ -259,19 +259,11 @@ function checkInstant(game, playerId) {
     return true;
   }
   if (ev.category === CATEGORY.FOUR) {
-    const r = game.round;
     const deltas = {};
     let message = `${nameOf(game, playerId)} has ${ev.description} and wins the round instantly!`;
-    const others = activePlayers(game).map((p) => p.id).filter((id) => id !== playerId);
-    const worst = worstOf(game, others);
-    if (r.knock && r.knock.playerId !== playerId) {
-      const n = failedKnockPenalty(game, r.knock);
-      if (n) deltas[r.knock.playerId] = n;
-      message += ` ${nameOf(game, r.knock.playerId)}'s knock fails${n ? ` with the worst hand (+${n})` : ', but they beat someone (no tally)'}.`;
-    }
-    const worstOthers = worst.filter((id) => !deltas[id]);
-    for (const id of worstOthers) deltas[id] = 1;
-    if (worstOthers.length) message += ` ${listNames(game, worstOthers)} had the worst hand (+1).`;
+    // Four of a kind: everyone else takes a tally (any knock is cancelled).
+    for (const p of activePlayers(game)) if (p.id !== playerId) deltas[p.id] = 1;
+    message += ' Everyone else takes a tally.';
     log(game, message);
     finishRound(game, { reason: 'quads', winnerIds: [playerId], deltas, message });
     return true;

@@ -14,7 +14,7 @@ An online multiplayer version of Irish Poker. Create a game, share the 4-letter 
   - A knock that fails only counts if the **knocker has the worst hand**: then they get 2 tallies. If their hand beats anyone, they get nothing and the worst hand gets 1.
   - A blind knock that fails: the **knocker** gets 2 tallies, and the worst hand (if someone else) still gets 1.
   - Successful blind knock: **everyone else** gets 2 tallies.
-- **Four of a kind** wins the round instantly. The worst of the other hands gets 1 tally, and if someone had knocked, the knocker's knock fails.
+- **Four of a kind** wins the round instantly and **everyone else** gets 1 tally (any knock is cancelled).
 - **Royal flush** wins the whole game instantly.
 - If the **deck runs out**, everyone shows their hand.
 - Reach the tally limit (a game setting, default 5) and you're out. Last player standing wins.

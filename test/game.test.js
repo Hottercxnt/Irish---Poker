@@ -112,7 +112,7 @@ test('blind knock order and results', () => {
   }
 });
 
-test('four of a kind after a knock: worst hand gets 1, knocker who beats someone gets nothing', () => {
+test('four of a kind after a knock: everyone else gets 1, no extra knock penalty', () => {
   const g = setup();
   pickUpAll(g);
   rig(g, { p0: '2S 4H 7D 9C JS', p1: 'AS AH KD 4C 3S', p2: '9S 9H 9D KC 3D' });
@@ -121,7 +121,7 @@ test('four of a kind after a knock: worst hand gets 1, knocker who beats someone
   g.round.faceUp = card('9C');
   turn(g, 'p2', '3D', 'faceUp');
   assert.equal(g.round.result.reason, 'quads');
-  assert.deepEqual(g.round.result.deltas, { p0: 1 });
+  assert.deepEqual(g.round.result.deltas, { p0: 1, p1: 1 });
 });
 
 test('four of a kind wins the round instantly', () => {
@@ -131,7 +131,7 @@ test('four of a kind wins the round instantly', () => {
   g.round.faceUp = card('9C');
   turn(g, 'p1', '3S', 'faceUp');
   assert.equal(g.round.result.reason, 'quads');
-  assert.deepEqual(g.round.result.deltas, { p0: 1 });
+  assert.deepEqual(g.round.result.deltas, { p0: 1, p2: 1 });
 });
 
 test('royal flush wins the game instantly', () => {
