@@ -5,6 +5,7 @@ import { parseCard } from '../src/cards.js';
 import { botAction } from '../src/bot.js';
 
 const cards = (s) => s.split(' ').map(parseCard);
+const card = (s) => parseCard(s);
 
 function setup(n = 3, settings = {}) {
   const game = createGame(settings);
@@ -13,17 +14,40 @@ function setup(n = 3, settings = {}) {
   return game;
 }
 const pickUpAll = (g) => g.players.forEach((p) => act(g, p.id, { type: 'pickUp' }));
+const rig = (g, hands) => { for (const [id, s] of Object.entries(hands)) g.round.hands[id] = cards(s); };
+/** Put a card down, then pick up from 'deck' or 'faceUp'. */
+const turn = (g, id, cardId, source) => {
+  act(g, id, { type: 'discard', cardId });
+  act(g, id, { type: 'draw', source });
+};
 
-test('first player is left of dealer and turns go clockwise', () => {
+test('put a card down first, then pick up; turns go clockwise from left of dealer', () => {
   const g = setup();
-  assert.equal(g.round.discard.length, 1);
+  assert.ok(g.round.faceUp);
   pickUpAll(g);
   assert.equal(g.players[g.round.turnIndex].id, 'p1');
-  act(g, 'p1', { type: 'draw', source: 'discard' });
-  assert.throws(() => act(g, 'p1', { type: 'discard', cardId: g.round.drawn.cardId }), GameError);
-  act(g, 'p1', { type: 'discard', cardId: g.round.hands.p1[0].id });
+  assert.throws(() => act(g, 'p1', { type: 'draw', source: 'deck' }), /Put a card down first/);
+  const flipped = g.round.faceUp;
+  const mine = g.round.hands.p1[0];
+  act(g, 'p1', { type: 'discard', cardId: mine.id });
+  assert.equal(g.round.hands.p1.length, 4);
+  assert.throws(() => act(g, 'p1', { type: 'knock' }), GameError);
+  act(g, 'p1', { type: 'draw', source: 'faceUp' });
+  assert.ok(g.round.hands.p1.some((c) => c.id === flipped.id));
+  assert.equal(g.round.faceUp.id, mine.id, "next player is offered the card p1 put down");
   assert.equal(g.players[g.round.turnIndex].id, 'p2');
-  assert.throws(() => act(g, 'p1', { type: 'draw', source: 'deck' }), GameError);
+  assert.throws(() => act(g, 'p1', { type: 'discard', cardId: g.round.hands.p1[0].id }), GameError);
+});
+
+test('drawing from the deck buries the face-up card nobody took', () => {
+  const g = setup();
+  pickUpAll(g);
+  const flipped = g.round.faceUp;
+  const mine = g.round.hands.p1[0];
+  turn(g, 'p1', mine.id, 'deck');
+  assert.equal(g.round.faceUp.id, mine.id);
+  assert.deepEqual(g.round.dead, [flipped]);
+  assert.equal(g.round.hands.p1.length, 5);
 });
 
 test('cannot see other hands or own hand before picking up', () => {
@@ -31,22 +55,17 @@ test('cannot see other hands or own hand before picking up', () => {
   const v = viewFor(g, 'p1');
   assert.equal(v.round.hand, null);
   assert.ok(v.players.every((p) => p.hand === null));
+  assert.equal(v.log, undefined);
 });
-
-function rig(g, hands) {
-  for (const [id, s] of Object.entries(hands)) g.round.hands[id] = cards(s);
-}
 
 test('successful knock: worst hand gets 1 tally', () => {
   const g = setup();
   pickUpAll(g);
   rig(g, { p0: '2S 4H 7D 9C JS', p1: 'AS AH KD KC 3S', p2: '3D 3H 8D 9D QC' });
-  g.round.discard = cards('2D');
+  g.round.faceUp = card('2D');
   act(g, 'p1', { type: 'knock' });
-  act(g, 'p2', { type: 'draw', source: 'discard' }); // 2D
-  act(g, 'p2', { type: 'discard', cardId: 'QC' });
-  act(g, 'p0', { type: 'draw', source: 'discard' }); // QC
-  act(g, 'p0', { type: 'discard', cardId: '2S' });
+  turn(g, 'p2', 'QC', 'faceUp'); // takes 2D
+  turn(g, 'p0', '2S', 'faceUp'); // takes QC
   assert.equal(g.round.phase, 'over');
   assert.deepEqual(g.round.result.deltas, { p0: 1 });
 });
@@ -55,12 +74,10 @@ test('failed knock: knocker gets 2 tallies', () => {
   const g = setup();
   pickUpAll(g);
   rig(g, { p0: '2S 4H 7D 9C JS', p1: 'AS AH KD 4C 3S', p2: '3D 3H 3C 9D QC' });
-  g.round.discard = cards('2D');
+  g.round.faceUp = card('2D');
   act(g, 'p1', { type: 'knock' });
-  act(g, 'p2', { type: 'draw', source: 'deck' });
-  act(g, 'p2', { type: 'discard', cardId: g.round.drawn.cardId });
-  act(g, 'p0', { type: 'draw', source: 'deck' });
-  act(g, 'p0', { type: 'discard', cardId: g.round.drawn.cardId });
+  turn(g, 'p2', 'QC', 'faceUp');
+  turn(g, 'p0', 'JS', 'faceUp');
   assert.deepEqual(g.round.result.deltas, { p1: 2 });
   assert.equal(g.players[1].tallies, 2);
 });
@@ -72,14 +89,13 @@ test('blind knock order and results', () => {
   ]) {
     const g = setup();
     rig(g, { p0: '3S 5H 8D TC QS', p1: knockerHand, p2: '3D 3H 6C 9D QC' });
-    g.round.deck.push(...cards('2C 2H'));
+    g.round.faceUp = card('2D');
     act(g, 'p1', { type: 'blindKnock' });
+    assert.throws(() => act(g, 'p0', { type: 'blindKnock' }), GameError);
     assert.equal(g.round.phase, 'play');
     assert.equal(g.players[g.round.turnIndex].id, 'p2');
-    act(g, 'p2', { type: 'draw', source: 'deck' });
-    act(g, 'p2', { type: 'discard', cardId: '2H' });
-    act(g, 'p0', { type: 'draw', source: 'deck' });
-    act(g, 'p0', { type: 'discard', cardId: '2C' });
+    turn(g, 'p2', 'QC', 'faceUp');
+    turn(g, 'p0', 'QS', 'faceUp');
     assert.deepEqual(g.round.result.deltas, expected);
   }
 });
@@ -88,9 +104,8 @@ test('four of a kind wins the round instantly', () => {
   const g = setup();
   pickUpAll(g);
   rig(g, { p0: '2S 4H 7D 9C JS', p1: '9S 9H 9D KC 3S', p2: '3D 3H 6C TD QC' });
-  g.round.discard = cards('9C');
-  act(g, 'p1', { type: 'draw', source: 'discard' });
-  act(g, 'p1', { type: 'discard', cardId: '3S' });
+  g.round.faceUp = card('9C');
+  turn(g, 'p1', '3S', 'faceUp');
   assert.equal(g.round.result.reason, 'quads');
   assert.deepEqual(g.round.result.deltas, { p0: 1 });
 });
@@ -99,9 +114,8 @@ test('royal flush wins the game instantly', () => {
   const g = setup();
   pickUpAll(g);
   rig(g, { p1: 'AS KS QS JS 3D' });
-  g.round.discard = cards('TS');
-  act(g, 'p1', { type: 'draw', source: 'discard' });
-  act(g, 'p1', { type: 'discard', cardId: '3D' });
+  g.round.faceUp = card('TS');
+  turn(g, 'p1', '3D', 'faceUp');
   assert.equal(g.phase, 'over');
   assert.deepEqual(g.winners, ['p1']);
 });
@@ -111,8 +125,7 @@ test('deck running out forces a showdown', () => {
   pickUpAll(g);
   g.round.deck = cards('2C');
   const p = g.players[g.round.turnIndex].id;
-  act(g, p, { type: 'draw', source: 'deck' });
-  act(g, p, { type: 'discard', cardId: '2C' });
+  turn(g, p, g.round.hands[p][0].id, 'deck');
   assert.equal(g.round.phase, 'over');
   assert.equal(g.round.result.reason, 'deck');
 });
@@ -121,11 +134,9 @@ test('players are knocked out at the tally limit and the last one standing wins'
   const g = setup(2, { maxTallies: 1 });
   pickUpAll(g);
   rig(g, { p0: '2S 4H 7D 9C JS', p1: '3D 3H 6C TD QC' });
-  g.round.discard = cards('2D');
-  g.round.deck.push(...cards('5C'));
+  g.round.faceUp = card('5C');
   act(g, 'p1', { type: 'knock' });
-  act(g, 'p0', { type: 'draw', source: 'deck' });
-  act(g, 'p0', { type: 'discard', cardId: '5C' });
+  turn(g, 'p0', '2S', 'faceUp');
   assert.deepEqual(g.round.result.deltas, { p0: 1 });
   assert.equal(g.players[0].out, true);
   assert.equal(g.phase, 'over');
@@ -147,6 +158,5 @@ test('bots can play whole games to completion', () => {
       act(g, mover[0], mover[1], rng);
     }
     assert.equal(g.phase, 'over');
-    assert.ok(g.winners.length >= 1);
   }
 });

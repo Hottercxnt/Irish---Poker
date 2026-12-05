@@ -121,14 +121,15 @@ function startRound(game, rng) {
     hands,
     pickedUp,
     deck,
-    discard: [deck.pop()], // one card is flipped to start
+    faceUp: deck.pop(), // the card the previous player put down (one is flipped to start)
+    dead: [], // face-up cards nobody took
+    putDown: null, // card the current player has put down this turn, before picking up
     turnIndex: firstIndex,
-    drawn: null, // { cardId, source } while the current player holds 6 cards
     knock: null, // { playerId, blind, remaining: [ids still to take their last turn] }
     turnsTaken: 0,
     result: null,
   };
-  log(game, `Round ${game.roundNumber}: ${nameOf(game, game.players[game.dealerIndex].id)} deals. ${game.round.discard[0].id} is flipped.`);
+  log(game, `Round ${game.roundNumber}: ${nameOf(game, game.players[game.dealerIndex].id)} deals. ${game.round.faceUp.id} is flipped.`);
 }
 
 export function currentPlayerId(game) {
@@ -139,7 +140,7 @@ export function currentPlayerId(game) {
 
 /**
  * Apply an action for a player. Throws GameError for illegal moves.
- * Actions: pickUp, blindKnock, draw {source: 'deck'|'discard'}, discard {cardId}, knock, nextRound
+ * Actions: pickUp, blindKnock, discard {cardId} then draw {source: 'deck'|'faceUp'}, knock, nextRound
  */
 export function act(game, playerId, action, rng = Math.random) {
   if (game.phase !== 'playing') fail('No game in progress.');
@@ -202,7 +203,7 @@ export function act(game, playerId, action, rng = Math.random) {
   const hand = r.hands[playerId];
 
   if (type === 'knock') {
-    if (r.drawn) fail('You already drew a card - discard one.');
+    if (r.putDown) fail('You already put a card down - pick one up.');
     if (r.knock) fail('Someone has already knocked.');
     const remaining = orderFrom(game, nextActiveIndex(game, r.turnIndex)).filter((id) => id !== playerId);
     r.knock = { playerId, blind: false, remaining };
@@ -211,35 +212,27 @@ export function act(game, playerId, action, rng = Math.random) {
     return;
   }
 
-  if (type === 'draw') {
-    if (r.drawn) fail('You already drew a card - discard one.');
-    let card;
-    if (action.source === 'deck') {
-      if (!r.deck.length) fail('The deck is empty.');
-      card = r.deck.pop();
-      log(game, `${player.name} draws from the deck.`);
-    } else if (action.source === 'discard') {
-      if (!r.discard.length) fail('There is no card to pick up.');
-      card = r.discard.pop();
-      log(game, `${player.name} picks up ${card.id}.`);
-    } else fail('Draw from "deck" or "discard".');
-    hand.push(card);
-    r.drawn = { cardId: card.id, source: action.source };
+  if (type === 'discard') {
+    if (r.putDown) fail('You already put a card down - now pick one up.');
+    const idx = hand.findIndex((c) => c.id === action.cardId);
+    if (idx === -1) fail('That card is not in your hand.');
+    [r.putDown] = hand.splice(idx, 1);
     return;
   }
 
-  // discard
-  if (!r.drawn) fail('Draw a card first (from the deck or the face-up card).');
-  const idx = hand.findIndex((c) => c.id === action.cardId);
-  if (idx === -1) fail('That card is not in your hand.');
-  if (r.drawn.source === 'discard' && action.cardId === r.drawn.cardId) {
-    fail("You can't put back the card you just picked up.");
-  }
-  const [card] = hand.splice(idx, 1);
-  r.discard.push(card);
-  r.drawn = null;
+  // draw: take the top of the deck or the card the previous player put down
+  if (!r.putDown) fail('Put a card down first.');
+  if (action.source === 'deck') {
+    if (!r.deck.length) fail('The deck is empty.');
+    hand.push(r.deck.pop());
+    if (r.faceUp) r.dead.push(r.faceUp);
+  } else if (action.source === 'faceUp') {
+    if (!r.faceUp) fail('There is no face-up card to take.');
+    hand.push(r.faceUp);
+  } else fail('Pick up from "deck" or "faceUp".');
+  r.faceUp = r.putDown;
+  r.putDown = null;
   r.turnsTaken++;
-  log(game, `${player.name} discards ${card.id}.`);
 
   if (checkInstant(game, playerId)) return;
 
@@ -343,7 +336,10 @@ function listNames(game, ids) {
 function finishRound(game, { reason, winnerIds, deltas, message }) {
   const r = game.round;
   r.phase = 'over';
-  r.drawn = null;
+  if (r.putDown) { // a round can't end mid-turn, but keep the hand whole just in case
+    r.hands[game.players[r.turnIndex].id].push(r.putDown);
+    r.putDown = null;
+  }
   const knockedOut = [];
   for (const [id, n] of Object.entries(deltas)) {
     const p = getPlayer(game, id);
@@ -382,7 +378,6 @@ export function viewFor(game, playerId) {
     settings: { ...game.settings },
     roundNumber: game.roundNumber,
     winners: game.winners,
-    log: game.log.slice(-25),
     you: playerId,
     players: game.players.map((p, i) => {
       const hand = r?.hands[p.id];
@@ -403,11 +398,10 @@ export function viewFor(game, playerId) {
     round: r && {
       phase: r.phase,
       deckCount: r.deck.length,
-      discardTop: r.discard.at(-1) ?? null,
-      discardCount: r.discard.length,
+      faceUp: r.faceUp,
+      putDown: r.putDown,
       knock: r.knock && { playerId: r.knock.playerId, blind: r.knock.blind, remaining: r.knock.remaining },
       turnPlayerId: currentPlayerId(game),
-      drawn: currentPlayerId(game) === playerId ? r.drawn : null,
       hand: r.hands[playerId] && (r.pickedUp[playerId] || reveal) ? r.hands[playerId] : null,
       handName: r.hands[playerId] && (r.pickedUp[playerId] || reveal) ? describe(r.hands[playerId]) : null,
       result: r.result,

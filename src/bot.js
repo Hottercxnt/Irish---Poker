@@ -16,14 +16,35 @@ export function handValue(cards) {
   return value;
 }
 
-function bestDiscard(hand, forbiddenId) {
+/** Rough worth of the 4 cards kept while waiting for an unknown card. */
+function keepValue(cards) {
+  const counts = {};
+  const suits = {};
+  for (const c of cards) {
+    counts[c.rank] = (counts[c.rank] || 0) + 1;
+    suits[c.suit] = (suits[c.suit] || 0) + 1;
+  }
+  let v = 0;
+  for (const [rank, n] of Object.entries(counts)) v += n * n * 100 + n * Number(rank);
+  if (Math.max(...Object.values(suits)) === 4) v += 260;
+  const ranks = [...new Set(cards.map((c) => c.rank))];
+  if (ranks.length === 4) {
+    if (ranks.includes(14)) ranks.push(1);
+    ranks.sort((a, b) => a - b);
+    for (let i = 0; i + 3 < ranks.length; i++) if (ranks[i + 3] - ranks[i] <= 4) { v += 200; break; }
+  }
+  return v;
+}
+
+/** If taking the face-up card improves the hand, which card should go for it? */
+function faceUpPlan(hand, faceUp) {
+  if (!faceUp) return null;
   let best = null;
   for (const card of hand) {
-    if (card.id === forbiddenId) continue;
-    const value = handValue(hand.filter((c) => c !== card));
+    const value = handValue([...hand.filter((c) => c !== card), faceUp]);
     if (!best || value > best.value) best = { cardId: card.id, value };
   }
-  return best;
+  return best.value > handValue(hand) ? best : null;
 }
 
 /** Decide a computer player's next action, or null if it has nothing to do. */
@@ -35,9 +56,10 @@ export function botAction(game, playerId) {
   if (currentPlayerId(game) !== playerId) return null;
 
   const hand = r.hands[playerId];
-  if (r.drawn) {
-    const forbidden = r.drawn.source === 'discard' ? r.drawn.cardId : null;
-    return { type: 'discard', cardId: bestDiscard(hand, forbidden).cardId };
+  if (r.putDown) {
+    // Same plan as when the card was put down: take the face-up card if it was worth it.
+    const plan = faceUpPlan([...hand, r.putDown], r.faceUp);
+    return { type: 'draw', source: plan && plan.cardId === r.putDown.id ? 'faceUp' : 'deck' };
   }
 
   const ev = evaluate(hand);
@@ -46,10 +68,12 @@ export function botAction(game, playerId) {
     return { type: 'knock' };
   }
 
-  const top = r.discard.at(-1);
-  if (top) {
-    const withTop = bestDiscard([...hand, top], top.id);
-    if (withTop.value > handValue(hand)) return { type: 'draw', source: 'discard' };
+  const plan = faceUpPlan(hand, r.faceUp);
+  if (plan) return { type: 'discard', cardId: plan.cardId };
+  let worst = null;
+  for (const card of hand) {
+    const value = keepValue(hand.filter((c) => c !== card));
+    if (!worst || value > worst.value) worst = { cardId: card.id, value };
   }
-  return { type: 'draw', source: 'deck' };
+  return { type: 'discard', cardId: worst.cardId };
 }

@@ -5,7 +5,7 @@ An online multiplayer version of Irish Poker. Create a game, share the 4-letter 
 ## Rules
 
 - Each player is dealt **5 cards**. The rest of the deck goes face down and **one card is flipped** face up.
-- Play starts **left of the dealer**. On your turn take **the top card of the deck** or **the face-up card** the previous player put down, then discard one card. You can't put straight back the card you just picked up.
+- Play starts **left of the dealer**. On your turn **put one card down first**, then pick up either **the top card of the deck** or **the face-up card** the previous player put down.
 - Make the best poker hand you can (standard rankings, no wild cards).
 - **Knock** instead of swapping when you think you have the best hand. Everyone else gets one last swap, then all hands are shown.
 - **Blind knock**: knock before you pick up your cards. If your hand is best, everyone else gets 2 tallies.
