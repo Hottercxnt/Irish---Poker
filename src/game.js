@@ -262,14 +262,16 @@ function checkInstant(game, playerId) {
     const r = game.round;
     const deltas = {};
     let message = `${nameOf(game, playerId)} has ${ev.description} and wins the round instantly!`;
+    const others = activePlayers(game).map((p) => p.id).filter((id) => id !== playerId);
+    const worst = worstOf(game, others);
     if (r.knock && r.knock.playerId !== playerId) {
       const n = failedKnockPenalty(game, r.knock);
       deltas[r.knock.playerId] = n;
       message += ` ${nameOf(game, r.knock.playerId)}'s knock fails (+${n}).`;
-    } else {
-      const others = activePlayers(game).map((p) => p.id).filter((id) => id !== playerId);
-      for (const id of worstOf(game, others)) deltas[id] = 1;
     }
+    const worstOthers = worst.filter((id) => !deltas[id]);
+    for (const id of worstOthers) deltas[id] = 1;
+    if (worstOthers.length) message += ` ${listNames(game, worstOthers)} had the worst hand (+1).`;
     log(game, message);
     finishRound(game, { reason: 'quads', winnerIds: [playerId], deltas, message });
     return true;
@@ -320,7 +322,10 @@ function showdown(game, reason) {
     } else {
       const n = failedKnockPenalty(game, k);
       deltas[k.playerId] = n;
-      message = `${knocker}'s ${k.blind ? 'blind ' : ''}knock fails - ${n} tall${n === 1 ? 'y' : 'ies'}!`;
+      message = `${knocker}'s ${k.blind ? 'blind ' : ''}knock fails (+${n}).`;
+      const worstOthers = worstIds.filter((id) => id !== k.playerId);
+      for (const id of worstOthers) deltas[id] = 1;
+      if (worstOthers.length) message += ` ${listNames(game, worstOthers)} had the worst hand (+1).`;
     }
   } else {
     for (const id of worstIds) deltas[id] = 1;

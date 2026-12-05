@@ -11,10 +11,10 @@ An online multiplayer version of Irish Poker. Create a game, share the 4-letter 
 - **Blind knock**: knock before you pick up your cards. If your hand is best, everyone else gets 2 tallies.
 - **Tallies** are losses:
   - Showdown with no knock (or a knock that holds up): the **worst hand** gets 1 tally.
-  - A knock that fails: the **knocker** gets 2 tallies, or only 1 if their hand still beats at least one other player's.
-  - A blind knock that fails: the **knocker** gets 2 tallies.
+  - A knock that fails: the **knocker** gets 2 tallies, or only 1 if their hand still beats at least one other player's. The worst hand still gets its 1 tally too.
+  - A blind knock that fails: the **knocker** gets 2 tallies, and the worst hand still gets 1.
   - Successful blind knock: **everyone else** gets 2 tallies.
-- **Four of a kind** wins the round instantly (the worst of the other hands gets 1 tally, or the knocker gets 2 if someone had knocked).
+- **Four of a kind** wins the round instantly. The worst of the other hands gets 1 tally, and if someone had knocked, the knocker's knock fails.
 - **Royal flush** wins the whole game instantly.
 - If the **deck runs out**, everyone shows their hand.
 - Reach the tally limit (a game setting, default 5) and you're out. Last player standing wins.

@@ -326,7 +326,7 @@ function rulesHtml() {
     <li><b>On your turn</b>, starting left of the dealer: put one card down, then pick up the top of the deck <i>or</i> the card the player before you put down.</li>
     <li><b>Knock</b> instead when you think you've got the best hand. Everyone else gets one last swap, then hands are shown.</li>
     <li><b>Blind knock</b> before you look at your cards. Win and everyone else takes 2 tallies. Lose and you take 2.</li>
-    <li><b>Worst hand</b> at a showdown takes 1 tally. A <b>failed knock</b> costs the knocker 2, or just 1 if their hand still beats someone.</li>
+    <li><b>Worst hand</b> always takes 1 tally. A <b>failed knock</b> also costs the knocker 2, or just 1 if their hand still beats someone.</li>
     <li><b>Four of a kind</b> wins the round on the spot. A <b>royal flush</b> wins the whole game.</li>
     <li>Deck runs out? Everyone shows. Hit the tally limit and you're out. Last one standing wins.</li>
   </ol></details>`;

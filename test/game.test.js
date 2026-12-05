@@ -91,7 +91,7 @@ test('failed knock that still beats someone costs only 1 tally', () => {
   act(g, 'p1', { type: 'knock' });
   turn(g, 'p2', 'QC', 'faceUp');
   turn(g, 'p0', 'JS', 'faceUp');
-  assert.deepEqual(g.round.result.deltas, { p1: 1 });
+  assert.deepEqual(g.round.result.deltas, { p1: 1, p0: 1 });
 });
 
 test('blind knock order and results', () => {
@@ -110,6 +110,18 @@ test('blind knock order and results', () => {
     turn(g, 'p0', 'QS', 'faceUp');
     assert.deepEqual(g.round.result.deltas, expected);
   }
+});
+
+test('four of a kind after a knock: knocker penalised and worst hand still gets 1', () => {
+  const g = setup();
+  pickUpAll(g);
+  rig(g, { p0: '2S 4H 7D 9C JS', p1: 'AS AH KD 4C 3S', p2: '9S 9H 9D KC 3D' });
+  g.round.faceUp = card('2D');
+  act(g, 'p1', { type: 'knock' });
+  g.round.faceUp = card('9C');
+  turn(g, 'p2', '3D', 'faceUp');
+  assert.equal(g.round.result.reason, 'quads');
+  assert.deepEqual(g.round.result.deltas, { p1: 1, p0: 1 });
 });
 
 test('four of a kind wins the round instantly', () => {
