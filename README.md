@@ -1,1 +1,40 @@
-# Irish---Poker
+# ☘ Irish Poker
+
+An online multiplayer version of Irish Poker. Create a game, share the 4-letter code with friends, and fill empty seats with computer players.
+
+## Rules
+
+- Each player is dealt **5 cards**. The rest of the deck goes face down and **one card is flipped** face up.
+- Play starts **left of the dealer**. On your turn take **the top card of the deck** or **the face-up card** the previous player put down, then discard one card. You can't put straight back the card you just picked up.
+- Make the best poker hand you can (standard rankings, no wild cards).
+- **Knock** instead of swapping when you think you have the best hand. Everyone else gets one last swap, then all hands are shown.
+- **Blind knock**: knock before you pick up your cards. If your hand is best, everyone else gets 2 tallies.
+- **Tallies** are losses:
+  - Showdown with no knock (or a knock that holds up): the **worst hand** gets 1 tally.
+  - A knock or blind knock that fails: the **knocker** gets 2 tallies.
+  - Successful blind knock: **everyone else** gets 2 tallies.
+- **Four of a kind** wins the round instantly (the worst of the other hands gets 1 tally, or the knocker gets 2 if someone had knocked).
+- **Royal flush** wins the whole game instantly.
+- If the **deck runs out**, everyone shows their hand.
+- Reach the tally limit (a game setting, default 5) and you're out. Last player standing wins.
+- Setting: whether a knocker who only *ties* for the best hand loses the knock (default: yes).
+
+## Running it
+
+Needs Node.js 18+.
+
+```sh
+npm install
+npm start        # http://localhost:3000  (set PORT to change)
+npm test
+```
+
+To play with friends over the internet, deploy it to any host that runs a Node server and supports WebSockets (e.g. Render, Railway, Fly.io). The start command is `npm start`, and the server reads the `PORT` environment variable.
+
+## Code layout
+
+- `src/game.js`: the rules engine. The server holds the real game state and each player only receives what they're allowed to see.
+- `src/hands.js`: poker hand evaluation.
+- `src/bot.js`: computer player logic.
+- `server.js`: HTTP + WebSocket server with game rooms.
+- `public/`: the browser client.
