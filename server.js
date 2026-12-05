@@ -11,7 +11,9 @@ import {
 import { botAction } from './src/bot.js';
 
 const PORT = Number(process.env.PORT) || 3000;
-const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
+const SRC_DIR = path.join(ROOT_DIR, 'src'); // engine code, also used by the offline practice page
 const ROOM_IDLE_MS = 30 * 60 * 1000;
 const BOT_NAMES = ['Paddy', 'Siobhan', 'Seamus', 'Niamh', 'Declan', 'Aoife', 'Cormac', 'Roisin'];
 
@@ -21,8 +23,10 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/health') { res.end('ok'); return; }
   const rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-  const file = path.normalize(path.join(PUBLIC_DIR, rel));
-  if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403).end(); return; }
+  const base = rel.startsWith('src/') ? ROOT_DIR : PUBLIC_DIR;
+  const file = path.normalize(path.join(base, rel));
+  const allowed = base === ROOT_DIR ? file.startsWith(SRC_DIR + path.sep) : file.startsWith(PUBLIC_DIR + path.sep);
+  if (!allowed) { res.writeHead(403).end(); return; }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404).end('Not found'); return; }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });

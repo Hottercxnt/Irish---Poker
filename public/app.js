@@ -5,6 +5,8 @@ let ws = null;
 let view = null; // latest game state for this player
 let hostId = null;
 let roomCode = null;
+let blindArmed = false; // first tap on Blind knock asks for a second tap
+const LOCAL = !!window.IRISH_POKER_LOCAL;
 
 // ---------- local storage (best effort) ----------
 const store = {
@@ -48,7 +50,7 @@ function onMessage(msg) {
     case 'joined':
       roomCode = msg.code;
       store.set({ code: msg.code, playerId: msg.playerId });
-      history.replaceState(null, '', `?room=${msg.code}`);
+      if (!LOCAL) history.replaceState(null, '', `?room=${msg.code}`);
       break;
     case 'state':
       view = msg.state;
@@ -73,7 +75,7 @@ function leaveLocal() {
   store.set({ code: null, playerId: null });
   view = null;
   roomCode = null;
-  history.replaceState(null, '', location.pathname);
+  if (!LOCAL) history.replaceState(null, '', location.pathname);
   render();
 }
 
@@ -115,16 +117,17 @@ function renderHome() {
       <label for="name">Your name</label>
       <div class="row" style="margin-top:6px"><input type="text" id="name" maxlength="20" placeholder="Name" value="${esc(s.name || '')}"></div>
     </div>
-    <div class="panel">
+    ${LOCAL ? '' : `<div class="panel">
       <h2>Join a game</h2>
       <div class="row">
         <input type="text" id="code" class="code-input" maxlength="4" placeholder="CODE" value="${esc(code)}">
         <button class="btn" data-do="join">Join</button>
       </div>
-    </div>
+    </div>`}
     <div class="panel">
-      <h2>Start a new game</h2>
-      <button class="btn" data-do="create">Create game</button>
+      <h2>${LOCAL ? 'Practice against the computer' : 'Start a new game'}</h2>
+      ${LOCAL ? '<p class="muted">Play against computer players in this browser. Playing with friends needs the online version.</p>' : ''}
+      <button class="btn" data-do="create">${LOCAL ? 'Deal me in' : 'Create game'}</button>
     </div>
     ${rulesHtml()}`;
 }
@@ -147,13 +150,13 @@ function renderLobby() {
   const link = `${location.origin}${location.pathname}?room=${roomCode}`;
   app.innerHTML = `
     <h1><span class="clover">☘</span> Irish Poker</h1>
-    <div class="panel">
+    ${LOCAL ? '' : `<div class="panel">
       <div class="muted">Game code</div>
       <div class="big-code">${esc(roomCode)}</div>
       <div class="row" style="margin-top:8px">
         <button class="btn secondary small" data-do="copy" data-link="${esc(link)}">Copy invite link</button>
       </div>
-    </div>
+    </div>`}
     <div class="panel">
       <h2>Players (${view.players.length}/8)</h2>
       <ul class="player-list">
@@ -227,8 +230,8 @@ function renderTable() {
         ${p.out ? '<span class="tag">Out</span>' : ''}
       </div>
       ${talliesHtml(p.tallies, view.settings.maxTallies)}
-      ${p.out ? '' : `<div class="mini-cards">${cards}</div>`}
-      ${over && p.handName && !p.out ? `<div class="hand-name">${esc(p.handName)}</div>` : ''}
+      ${p.out && !(over && p.hand) ? '' : `<div class="mini-cards">${cards}</div>`}
+      ${over && p.handName ? `<div class="hand-name">${esc(p.handName)}</div>` : ''}
     </div>`;
   }).join('');
 
@@ -259,7 +262,7 @@ function renderTable() {
   const buttons = [];
   if (!you.out && r.phase === 'blind' && !r.hand) {
     buttons.push('<button class="btn" data-do="pickUp">Pick up cards</button>');
-    buttons.push('<button class="btn danger" data-do="blindKnock">Blind knock</button>');
+    buttons.push(`<button class="btn danger" data-do="blindKnock">${blindArmed ? 'Tap again to blind knock (lose = 2 tallies)' : 'Blind knock'}</button>`);
   }
   if (canDraw && !r.knock) buttons.push('<button class="btn danger" data-do="knock">Knock</button>');
 
@@ -286,7 +289,7 @@ function renderTable() {
 
   app.innerHTML = `
     <div class="topbar">
-      <span><strong>☘ Irish Poker</strong> · Room <strong>${esc(roomCode)}</strong></span>
+      <span><strong>☘ Irish Poker</strong>${LOCAL ? ' · Practice' : ` · Room <strong>${esc(roomCode)}</strong>`}</span>
       <span class="muted">Round ${view.roundNumber} · Out at ${view.settings.maxTallies} tallies</span>
     </div>
     <div class="seats">${seats}</div>
@@ -308,6 +311,7 @@ app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-do], [data-card]');
   if (!el || el.disabled) return;
   const what = el.dataset.do;
+  if (what !== 'blindKnock' && blindArmed) blindArmed = false;
   const nameInput = document.getElementById('name');
   const name = nameInput?.value.trim();
 
@@ -333,8 +337,9 @@ app.addEventListener('click', (e) => {
     case 'leave': send({ type: 'leave' }); return leaveLocal();
     case 'pickUp': return action({ type: 'pickUp' });
     case 'blindKnock':
-      if (confirm('Blind knock without looking at your cards? If you lose you get 2 tallies.')) action({ type: 'blindKnock' });
-      return;
+      if (!blindArmed) { blindArmed = true; render(); return; }
+      blindArmed = false;
+      return action({ type: 'blindKnock' });
     case 'knock': return action({ type: 'knock' });
     case 'drawDeck': return action({ type: 'draw', source: 'deck' });
     case 'drawDiscard': return action({ type: 'draw', source: 'discard' });

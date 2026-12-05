@@ -29,6 +29,8 @@ npm start        # http://localhost:3000  (set PORT to change)
 npm test
 ```
 
+Open `/play.html` for an offline practice mode against computer players; it runs the game entirely in the browser.
+
 To play with friends over the internet, deploy it to any host that runs a Node server and supports WebSockets (e.g. Render, Railway, Fly.io). The start command is `npm start`, and the server reads the `PORT` environment variable.
 
 ## Code layout
