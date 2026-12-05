@@ -70,16 +70,28 @@ test('successful knock: worst hand gets 1 tally', () => {
   assert.deepEqual(g.round.result.deltas, { p0: 1 });
 });
 
-test('failed knock: knocker gets 2 tallies', () => {
+test('failed knock with the worst hand: knocker gets 2 tallies', () => {
   const g = setup();
   pickUpAll(g);
-  rig(g, { p0: '2S 4H 7D 9C JS', p1: 'AS AH KD 4C 3S', p2: '3D 3H 3C 9D QC' });
+  rig(g, { p0: '5S 5H 7D 9C JS', p1: '2C 4D 6H 8S TC', p2: '3D 3H 3C 9D QC' });
   g.round.faceUp = card('2D');
   act(g, 'p1', { type: 'knock' });
   turn(g, 'p2', 'QC', 'faceUp');
   turn(g, 'p0', 'JS', 'faceUp');
   assert.deepEqual(g.round.result.deltas, { p1: 2 });
   assert.equal(g.players[1].tallies, 2);
+});
+
+test('failed knock that still beats someone costs only 1 tally', () => {
+  const g = setup();
+  pickUpAll(g);
+  // p1 knocks with a pair of aces; p2 has trips (best), p0 has nothing (worst)
+  rig(g, { p0: '2S 4H 7D 9C JS', p1: 'AS AH KD 4C 3S', p2: '3D 3H 3C 9D QC' });
+  g.round.faceUp = card('2D');
+  act(g, 'p1', { type: 'knock' });
+  turn(g, 'p2', 'QC', 'faceUp');
+  turn(g, 'p0', 'JS', 'faceUp');
+  assert.deepEqual(g.round.result.deltas, { p1: 1 });
 });
 
 test('blind knock order and results', () => {

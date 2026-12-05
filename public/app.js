@@ -1,3 +1,5 @@
+import { sfx, isMuted, setMuted } from './sound.js';
+
 const app = document.getElementById('app');
 const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
 const SUIT_NAME = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
@@ -118,19 +120,36 @@ function applyState(msg) {
   } else render();
 }
 
-/** Splash the big moments: knocks, round results, game over. */
+/** Splashes and sounds for what just happened. */
 function announce(prev, next) {
   const pr = prev?.round;
   const r = next?.round;
-  if (!r) return;
-  if (r.knock && !pr?.knock && pr && next.roundNumber === prev.roundNumber) {
-    splash(`${nameOf(r.knock.playerId)} ${r.knock.blind ? 'BLIND ' : ''}KNOCKS!`, 'knock');
+  if (!r || !pr) return;
+  const sameRound = prev.roundNumber === next.roundNumber;
+  if (sameRound) {
+    if (r.knock && !pr.knock) {
+      splash(`${nameOf(r.knock.playerId)} ${r.knock.blind ? 'BLIND ' : ''}KNOCKS!`, 'knock');
+      sfx.knock();
+    }
+    if (r.putDown && !pr.putDown) sfx.slide();
+    if (!r.putDown && pr.putDown && r.phase !== 'over') sfx.card();
+    if (r.hand && !pr.hand && r.phase !== 'over') sfx.fan();
+    if (r.phase === 'play' && r.turnPlayerId === next.you && pr.turnPlayerId !== next.you) setTimeout(sfx.yourTurn, 300);
   }
-  const justEnded = r.phase === 'over' && !(pr?.phase === 'over' && prev.roundNumber === next.roundNumber);
-  if (justEnded && pr) {
-    if (next.phase === 'over') { splash('GAME OVER!', 'win'); confetti(); }
-    else if (r.result?.reason === 'quads') splash('FOUR OF A KIND!', 'win');
-    else splash('SHOWDOWN!');
+  const justEnded = r.phase === 'over' && !(sameRound && pr.phase === 'over');
+  if (justEnded) {
+    if (next.phase === 'over') {
+      splash('GAME OVER!', 'win');
+      confetti();
+      if (next.winners?.includes(next.you)) sfx.win(); else sfx.showdown();
+    } else if (r.result?.reason === 'quads') {
+      splash('FOUR OF A KIND!', 'win');
+      sfx.quads();
+    } else {
+      splash('SHOWDOWN!');
+      sfx.showdown();
+    }
+    if (r.result?.deltas?.[next.you]) setTimeout(sfx.tally, 750);
   }
 }
 
@@ -159,6 +178,7 @@ async function shuffleAnimation(deckEl) {
   const cards = Array.from({ length: 10 }, () => flyer(from));
   const half = (i) => (i % 2 ? 1 : -1);
   for (let pass = 0; pass < 2; pass++) {
+    sfx.riffle(0.5);
     await Promise.all(cards.map((c, i) => c.animate([
       { transform: 'translate(0,0) rotate(0deg)' },
       { transform: `translate(${half(i) * 46}px, ${-i}px) rotate(${half(i) * 14}deg)`, offset: 0.4 },
@@ -207,6 +227,7 @@ async function dealAnimation() {
         if (!target) continue;
         const to = rectOf(target);
         const f = flyer(from);
+        sfx.card();
         const spin = (Math.random() - 0.5) * 30;
         const anim = f.animate([
           { transform: 'translate(0,0) rotate(0deg) scale(1)' },
@@ -223,6 +244,7 @@ async function dealAnimation() {
     await Promise.all(flights);
     if (faceEl) {
       faceEl.style.visibility = '';
+      sfx.flip();
       faceEl.animate([{ transform: 'rotateY(90deg) scale(1.2)' }, { transform: 'rotateY(0) scale(1)' }], { duration: 380, easing: 'ease-out' });
       await sleep(380);
     }
@@ -304,7 +326,7 @@ function rulesHtml() {
     <li><b>On your turn</b>, starting left of the dealer: put one card down, then pick up the top of the deck <i>or</i> the card the player before you put down.</li>
     <li><b>Knock</b> instead when you think you've got the best hand. Everyone else gets one last swap, then hands are shown.</li>
     <li><b>Blind knock</b> before you look at your cards. Win and everyone else takes 2 tallies. Lose and you take 2.</li>
-    <li><b>Worst hand</b> at a showdown takes 1 tally. A <b>failed knock</b> costs the knocker 2.</li>
+    <li><b>Worst hand</b> at a showdown takes 1 tally. A <b>failed knock</b> costs the knocker 2, or just 1 if their hand still beats someone.</li>
     <li><b>Four of a kind</b> wins the round on the spot. A <b>royal flush</b> wins the whole game.</li>
     <li>Deck runs out? Everyone shows. Hit the tally limit and you're out. Last one standing wins.</li>
   </ol></details>`;
@@ -478,6 +500,7 @@ app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-do], [data-card]');
   if (!el || el.disabled || animating) return;
   const what = el.dataset.do;
+  if (el.classList.contains('btn') || el.classList.contains('step')) sfx.click();
   if (what !== 'blindKnock' && blindArmed) blindArmed = false;
   const nameInput = document.getElementById('name');
   const name = nameInput?.value.trim();
@@ -524,5 +547,15 @@ app.addEventListener('keydown', (e) => {
 app.addEventListener('change', (e) => {
   if (e.target.id === 'knockTieLoses') send({ type: 'settings', settings: { knockTieLoses: e.target.checked } });
 });
+
+const muteBtn = document.createElement('button');
+muteBtn.className = 'mute';
+const paintMute = () => {
+  muteBtn.textContent = isMuted() ? '🔇' : '🔊';
+  muteBtn.setAttribute('aria-label', isMuted() ? 'Turn sound on' : 'Turn sound off');
+};
+muteBtn.addEventListener('click', () => { setMuted(!isMuted()); paintMute(); sfx.click(); });
+paintMute();
+document.body.appendChild(muteBtn);
 
 connect();

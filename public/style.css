@@ -341,3 +341,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.mute {
+  position: fixed; z-index: 40; right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  width: 48px; height: 48px; border-radius: 50%; border: 2px solid rgba(255,201,60,.6); cursor: pointer;
+  background: rgba(0,0,0,.55); font-size: 1.3rem; box-shadow: 0 4px 12px rgba(0,0,0,.4);
+}

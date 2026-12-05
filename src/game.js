@@ -263,8 +263,9 @@ function checkInstant(game, playerId) {
     const deltas = {};
     let message = `${nameOf(game, playerId)} has ${ev.description} and wins the round instantly!`;
     if (r.knock && r.knock.playerId !== playerId) {
-      deltas[r.knock.playerId] = 2;
-      message += ` ${nameOf(game, r.knock.playerId)}'s knock fails.`;
+      const n = failedKnockPenalty(game, r.knock);
+      deltas[r.knock.playerId] = n;
+      message += ` ${nameOf(game, r.knock.playerId)}'s knock fails (+${n}).`;
     } else {
       const others = activePlayers(game).map((p) => p.id).filter((id) => id !== playerId);
       for (const id of worstOf(game, others)) deltas[id] = 1;
@@ -317,8 +318,9 @@ function showdown(game, reason) {
       for (const id of worstIds) if (id !== k.playerId) deltas[id] = 1;
       message = `${knocker}'s knock holds up. ${listNames(game, Object.keys(deltas))} had the worst hand.`;
     } else {
-      deltas[k.playerId] = 2;
-      message = `${knocker}'s ${k.blind ? 'blind ' : ''}knock fails - 2 tallies!`;
+      const n = failedKnockPenalty(game, k);
+      deltas[k.playerId] = n;
+      message = `${knocker}'s ${k.blind ? 'blind ' : ''}knock fails - ${n} tall${n === 1 ? 'y' : 'ies'}!`;
     }
   } else {
     for (const id of worstIds) deltas[id] = 1;
@@ -327,6 +329,18 @@ function showdown(game, reason) {
 
   log(game, message);
   finishRound(game, { reason, winnerIds: bestIds, deltas, message });
+}
+
+/**
+ * A failed blind knock always costs 2. A failed normal knock costs 2,
+ * or only 1 if the knocker's hand still beats at least one other hand.
+ */
+function failedKnockPenalty(game, knock) {
+  if (knock.blind) return 2;
+  const ids = activePlayers(game).map((p) => p.id);
+  const s = scoresFor(game, ids);
+  const beatsSomeone = ids.some((id) => id !== knock.playerId && s[knock.playerId] > s[id]);
+  return beatsSomeone ? 1 : 2;
 }
 
 function listNames(game, ids) {
